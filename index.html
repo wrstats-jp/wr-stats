@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ワイリフ勝率メモ</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#1c1c1f;--card:#282830;--line:#3a3a45;--sub:#9e9eb1;--blue:#5383e8;--red:#e84057}
 *{box-sizing:border-box}
@@ -35,6 +36,9 @@ textarea{width:100%;height:40vh}
 dialog{width:min(92vw,560px);background:var(--bg);color:inherit;border:1px solid var(--line);border-radius:10px}
 dialog::backdrop{background:#000a}
 #save{background:var(--blue);border-color:var(--blue)}
+.champ span,#mname{font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif;font-weight:700}
+#lanes button svg{display:block;width:24px;height:24px;margin:0 auto 3px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#lanes button{font-size:11px}
 </style>
 </head>
 <body>
@@ -52,6 +56,13 @@ dialog::backdrop{background:#000a}
 <script>
 const $ = s => document.querySelector(s);
 const LANES = [["2","バロン"],["5","ジャングル"],["1","ミッド"],["3","デュオ"],["4","サポート"]];
+const ICONS = {
+  "2": '<path d="M5 21 16 7"/><path d="M12 4c4-2 8 1 9 6-3-1-5 0-6 2z" fill="currentColor"/>',
+  "5": '<path d="M3 21h18M12 21c0-7 0-13 1-18 2 6 2 12-1 18M9 21c0-5-2-9-6-12 6 1 9 6 9 12M15 21c0-5 2-9 6-12-6 1-9 6-9 12"/>',
+  "1": '<path d="M12 2l2.5 7.5L22 12l-7.500 2.5L12 22l-2.500-7.500L2 12l7.500-2.500z"/><circle cx="12" cy="12" r="1.500"/>',
+  "3": '<path d="M7 3c8 2 12 10 14 14M7 3l14 14M3 21 15 9M15 9h-5M15 9v5M3 17v4h4"/>',
+  "4": '<path d="M12 3l8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6zM12 8v8M8 12h8"/>'
+};
 const TIERS = [["S+",4],["S",2.5],["A",1],["B",-.5],["C",-2],["D",-Infinity]];
 let data, key = "score", lane = "2", current;
 const load = id => { try { return localStorage.getItem("wr:" + id) || ""; } catch { return ""; } };
@@ -88,7 +99,7 @@ function draw() {
 }
 function message(text) { const td = $("tbody").insertRow().insertCell(); td.colSpan = 6; td.textContent = text; }
 for (const [v, name] of LANES) {
-  const b = el("button", name); b.value = v; b.onclick = () => { lane = v; draw(); }; $("#lanes").append(b);
+  const b = el("button", name); b.value = v; b.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[v]}</svg>`); b.onclick = () => { lane = v; draw(); }; $("#lanes").append(b);
 }
 for (const id of ["rank", "q"]) $("#" + id).oninput = draw;
 document.querySelectorAll("th[data-k]").forEach(th => th.onclick = () => { key = th.dataset.k; draw(); });
