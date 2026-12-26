@@ -13,11 +13,14 @@ def get(url):
     return json.loads(text[text.index(min((c for c in "{[" if c in text), key=text.index)):].rstrip().rstrip(";"))
 
 
-def names():
+def names(icons):
     out = {}
     try:
         for hid, h in get(HEROES_CN)["heroList"].items():
-            out[str(h.get("heroId", hid))] = h.get("name", hid)
+            key = str(h.get("heroId", hid))
+            out[key] = h.get("name", hid)
+            if str(h.get("avatar", "")).startswith("http"):
+                icons[key] = h["avatar"].replace("http://", "https://")
     except Exception as e:
         print("中国語の名前を取得できません:", e)
     try:  # 日本語名があれば上書き
@@ -45,7 +48,7 @@ def pick(row, *keys):
     raise KeyError(f"項目がありません {keys}: {row}")
 
 
-def convert(raw, name_map):
+def convert(raw, name_map, icons):
     stats, date = {}, ""
     for rank, lanes in raw["data"].items():
         for lane, rows in lanes.items():
@@ -61,12 +64,14 @@ def convert(raw, name_map):
                 })
     if not stats:
         raise SystemExit("データが空です")
-    return {"date": date, "stats": stats}
+    return {"date": date, "stats": stats, "icons": icons}
 
 
 if __name__ == "__main__":
-    result = convert(get(STATS), names())
+    icons = {}
+    name_map = names(icons)
+    result = convert(get(STATS), name_map, icons)
     os.makedirs("_site", exist_ok=True)
     with open("_site/data.json", "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False)
-    print("OK", result["date"])
+    print("OK", result["date"], "icons", len(icons))
