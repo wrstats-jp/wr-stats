@@ -1,5 +1,5 @@
 """中国版ワイルドリフトの勝率を取得して _site/data.json を作る"""
-import json, os, urllib.request
+import json, os, time, urllib.request
 
 STATS = "https://mlol.qt.qq.com/go/lgame_battle_info/hero_rank_list_v2"
 HEROES_CN = "https://game.gtimg.cn/images/lgamem/act/lrlib/js/heroList/hero_list.js"
@@ -8,8 +8,15 @@ HEROES_JA = "https://ry2x.github.io/WildRift-Champs/hero.json"
 
 def get(url):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        text = r.read().decode("utf-8-sig")
+    for attempt in range(3):  # 中国のサーバーは時々タイムアウトする
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                text = r.read().decode("utf-8-sig")
+            break
+        except OSError:
+            if attempt == 2:
+                raise
+            time.sleep(10)
     return json.loads(text[text.index(min((c for c in "{[" if c in text), key=text.index)):].rstrip().rstrip(";"))
 
 
