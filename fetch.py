@@ -43,6 +43,43 @@ def names(icons):
     return out
 
 
+def build_links(result):
+    """各チャンピオンのビルド紹介ページ(外部サイト)で、開けるURLを調べる"""
+    import re
+    links = {}
+    try:
+        dd = "https://ddragon.leagueoflegends.com"
+        ver = get(dd + "/api/versions.json")[0]
+        ja = get(f"{dd}/cdn/{ver}/data/ja_JP/champion.json")["data"]
+        en = get(f"{dd}/cdn/{ver}/data/en_US/champion.json")["data"]
+        ids = {c["name"]: cid for cid, c in ja.items()}
+    except Exception as e:
+        print("ビルドリンクを作れません:", e)
+        return links
+    names_by_id = {r["id"]: r["name"] for x in result["stats"].values() for rows in x.values() for r in rows}
+    missing = []
+    for hid, name in names_by_id.items():
+        cid = ids.get(name)
+        if not cid:
+            missing.append(name)
+            continue
+        slugs = [re.sub(r"[^a-z0-9]+", "-", en[cid]["name"].lower()).strip("-"),
+                 re.sub(r"[^a-z0-9]", "", en[cid]["name"].lower()), cid.lower()]
+        for slug in dict.fromkeys(slugs):
+            url = "https://www.riftpatchnotes.com/champion/" + slug
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "wr-stats link check"})
+                with urllib.request.urlopen(req, timeout=20):
+                    links[hid] = url
+                    break
+            except Exception:
+                pass
+        else:
+            missing.append(name)
+    print("ビルドリンク:", len(links), "なし:", missing)
+    return links
+
+
 def lane_icons():
     """公式のロールアイコンを取得。5個そろう組だけを使う"""
     wiki = "https://wiki.leagueoflegends.com/en-us/Special:FilePath/{}_icon_WR.png"
@@ -117,6 +154,7 @@ if __name__ == "__main__":
             if not any("\u3040" <= ch <= "\u30ff" for ch in r["name"])}
     print("未翻訳:", sorted(left))
     os.makedirs("_site", exist_ok=True)
+    result["links"] = build_links(result)
     result["lane_icons"] = lane_icons()
     print("レーンアイコン:", result["lane_icons"] or "自作のまま")
     with open("_site/data.json", "w", encoding="utf-8") as f:
