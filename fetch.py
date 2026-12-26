@@ -154,12 +154,19 @@ def convert(raw, name_map, icons):
 
 
 if __name__ == "__main__":
-    icons = {}
-    name_map = names(icons)
-    result = convert(get(STATS), name_map, icons)
-    left = {r["name"] for x in result["stats"].values() for rows in x.values() for r in rows
-            if not any("\u3040" <= ch <= "\u30ff" for ch in r["name"])}
-    print("未翻訳:", sorted(left))
+    try:
+        raw = get(STATS)
+    except OSError as e:  # 取得できない日は、公開中の前回データをそのまま使う
+        print("::warning::中国サーバーに接続できないため前回のデータを使います:", e)
+        result = get("https://wrstats-jp.github.io/wr-stats/data.json")
+        icons = result.get("icons", {})
+    else:
+        icons = {}
+        name_map = names(icons)
+        result = convert(raw, name_map, icons)
+        left = {r["name"] for x in result["stats"].values() for rows in x.values() for r in rows
+                if not any("\u3040" <= ch <= "\u30ff" for ch in r["name"])}
+        print("未翻訳:", sorted(left))
     os.makedirs("_site", exist_ok=True)
     result["links"] = build_links(result)
     result["lane_icons"] = lane_icons()
