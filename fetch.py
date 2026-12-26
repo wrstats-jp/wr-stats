@@ -30,6 +30,16 @@ def names(icons):
                 out[str(h["hero_id"])] = h["name"]
     except Exception as e:
         print("日本語の名前を取得できません:", e)
+    try:  # 漢字のまま残った名前は Riot 公式データ(Data Dragon)で日本語にする
+        dd = "https://ddragon.leagueoflegends.com"
+        ver = get(dd + "/api/versions.json")[0]
+        zh = get(f"{dd}/cdn/{ver}/data/zh_CN/champion.json")["data"]
+        ja = get(f"{dd}/cdn/{ver}/data/ja_JP/champion.json")["data"]
+        table = {c[k]: ja[cid]["name"] for cid, c in zh.items() if cid in ja for k in ("name", "title")}
+        for hid, name in out.items():
+            out[hid] = table.get(name, name)
+    except Exception as e:
+        print("公式の名前を取得できません:", e)
     return out
 
 
@@ -71,6 +81,9 @@ if __name__ == "__main__":
     icons = {}
     name_map = names(icons)
     result = convert(get(STATS), name_map, icons)
+    left = {r["name"] for x in result["stats"].values() for rows in x.values() for r in rows
+            if not any("\u3040" <= ch <= "\u30ff" for ch in r["name"])}
+    print("未翻訳:", sorted(left))
     os.makedirs("_site", exist_ok=True)
     with open("_site/data.json", "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False)
