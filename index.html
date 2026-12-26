@@ -32,7 +32,12 @@ td.champ{text-align:left}
 .t0{background:var(--red)}.t1{background:#e8802f}.t2{background:var(--blue)}.t3{background:#2f9e7a}
 .hi{color:#6ea8ff;font-weight:700}.lo{color:#ff6b7d}
 p small{color:var(--sub)}
-textarea{width:100%;height:40vh}
+textarea{width:100%;height:18vh}
+dialog h3{font-size:13px;color:var(--sub);margin:12px 0 6px}
+.add{width:100%;margin-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{display:flex;align-items:center;gap:5px;font-size:12px;padding:4px 8px}
+.chips img{width:24px;height:24px;border-radius:50%}
 dialog{width:min(92vw,560px);background:var(--bg);color:inherit;border:1px solid var(--line);border-radius:10px}
 dialog::backdrop{background:#000a}
 #build{display:block;text-align:center;background:var(--blue);color:#fff;border-radius:6px;padding:11px;text-decoration:none;font-weight:700}
@@ -53,10 +58,12 @@ dialog::backdrop{background:#000a}
 <input id="q" placeholder="チャンピオン検索">
 </div>
 <table><thead><tr><th>#</th><th data-k="name">チャンピオン</th><th data-k="score">ティア</th><th data-k="win">勝率</th><th data-k="pick">ピック</th><th data-k="ban">BAN</th></tr></thead><tbody></tbody></table>
-<p><small>ティアは勝率・ピック率・BAN率から独自に計算した目安です。行を押すと装備・ルーンのページへのボタンとビルドメモが出ます（★はメモあり。この端末のブラウザに保存）。</small></p>
+<p><small>ティアは勝率・ピック率・BAN率から独自に計算した目安です。行を押すと装備・ルーンへのボタン、カウンター登録、ビルドメモが出ます（★はメモあり。この端末のブラウザに保存）。</small></p>
 <p><small>このサイトは Riot Games の「Legal Jibber Jabber」ポリシーに基づき、Riot Games が所有する素材を使って作成した非公式ファンサイトです。Riot Games による推奨・後援はありません。</small></p>
 </main>
-<dialog id="memo"><h2 id="mname"></h2><p><a id="build" target="_blank" rel="noopener noreferrer">人気の装備・ルーンを見る ↗</a><br><small>外部サイト（riftpatchnotes.com・英語）が開きます</small></p><textarea id="text" placeholder="装備・ルーン・スペル・立ち回り"></textarea><div class="bar"><button id="cancel">閉じる</button><button id="save">保存</button></div></dialog>
+<dialog id="memo"><h2 id="mname"></h2><p><a id="build" target="_blank" rel="noopener noreferrer">人気の装備・ルーンを見る ↗</a><br><small>外部サイト（riftpatchnotes.com・英語）が開きます</small></p><h3>苦手な相手（カウンター）</h3><div class="chips" id="bad"></div><select class="add" data-k="bad"></select>
+<h3>有利な相手</h3><div class="chips" id="good"></div><select class="add" data-k="good"></select>
+<h3>メモ</h3><textarea id="text" placeholder="装備・ルーン・スペル・立ち回り"></textarea><div class="bar"><button id="cancel">閉じる</button><button id="save">保存</button></div></dialog>
 <script>
 const $ = s => document.querySelector(s);
 const LANES = [["2","バロン"],["5","ジャングル"],["1","ミッド"],["3","デュオ"],["4","サポート"]];
@@ -72,6 +79,32 @@ let data, key = "score", lane = "2", current;
 const load = id => { try { return localStorage.getItem("wr:" + id) || ""; } catch { return ""; } };
 const score = r => r.win - 50 + .08 * Math.min(r.pick, 20) + .03 * Math.min(r.ban, 50);
 const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
+const picks = (k, id) => { try { return JSON.parse(localStorage.getItem(`wr:${k}:${id}`)) || []; } catch { return []; } };
+const champions = () => {
+  const map = new Map();
+  Object.values(data.stats).forEach(x => Object.values(x).forEach(rows => rows.forEach(r => map.set(r.id, r.name))));
+  return map;
+};
+function savePicks(k, list) {
+  try { localStorage.setItem(`wr:${k}:${current}`, JSON.stringify(list)); } catch { alert("保存できませんでした"); }
+  drawPicks(); draw();
+}
+function drawPicks() {
+  const all = champions(), sorted = [...all].sort((a, b) => a[1].localeCompare(b[1], "ja"));
+  for (const k of ["bad", "good"]) {
+    const list = picks(k, current);
+    $("#" + k).replaceChildren(...list.map(id => {
+      const b = el("button", "");
+      if (data.icons?.[id]) { const i = document.createElement("img"); i.src = data.icons[id]; i.alt = ""; i.referrerPolicy = "no-referrer"; b.append(i); }
+      b.append(el("span", (all.get(id) || id) + " ×"));
+      b.onclick = () => savePicks(k, list.filter(x => x !== id));
+      return b;
+    }));
+    const s = $(`.add[data-k="${k}"]`);
+    s.replaceChildren(new Option("＋ チャンピオンを追加", ""), ...sorted.filter(([id]) => id !== current && !list.includes(id)).map(([id, n]) => new Option(n, id)));
+    s.onchange = () => { if (s.value) savePicks(k, [...list, s.value]); };
+  }
+}
 function draw() {
   document.querySelectorAll("#lanes button").forEach(b => b.classList.toggle("on", b.value === lane));
   document.querySelectorAll("th[data-k]").forEach(t => t.classList.toggle("on", t.dataset.k === key));
@@ -88,7 +121,7 @@ function draw() {
     const src = data.icons?.[r.id];
     const icon = document.createElement(src ? "img" : "i");
     if (src) { icon.src = src; icon.alt = ""; icon.loading = "lazy"; icon.referrerPolicy = "no-referrer"; }
-    box.append(icon, el("span", (load(r.id) ? "★" : "") + r.name));
+    box.append(icon, el("span", (load(r.id) || picks("bad", r.id).length || picks("good", r.id).length ? "★" : "") + r.name));
     champ.append(box);
     const t = TIERS.findIndex(x => r.score >= x[1]);
     const tier = el("td", "");
@@ -98,7 +131,7 @@ function draw() {
       el("td", r.pick.toFixed(1) + "%"), el("td", r.ban.toFixed(1) + "%"));
     tr.onclick = () => { current = r.id; $("#mname").textContent = r.name;
       const url = data.links?.[r.id];
-      $("#build").parentElement.hidden = !url; if (url) $("#build").href = url; $("#text").value = load(r.id); $("#memo").showModal(); };
+      $("#build").parentElement.hidden = !url; if (url) $("#build").href = url; $("#text").value = load(r.id); drawPicks(); $("#memo").showModal(); };
     return tr;
   }));
   if (!rows.length) message("該当するデータがありません");
