@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ワイリフ勝率メモ</title>
+<style>
+:root{color-scheme:light dark}
+body{font-family:system-ui,sans-serif;margin:0 auto;max-width:640px;padding:12px}
+h1{font-size:1.2rem}
+select,input,textarea,button{font:inherit;font-size:16px;padding:8px;box-sizing:border-box}
+.bar{display:flex;gap:6px;margin-bottom:8px}.bar>*{flex:1;min-width:0}
+table{width:100%;border-collapse:collapse}
+td,th{padding:9px 4px;border-bottom:1px solid #8884;text-align:right}
+td:first-child,th:first-child{text-align:left}
+th{cursor:pointer}
+tbody tr{cursor:pointer}
+textarea{width:100%;height:40vh}
+dialog{width:min(92vw,560px)}
+</style>
+</head>
+<body>
+<h1>ワイリフ勝率メモ <small id="date"></small></h1>
+<div class="bar">
+<select id="rank"><option value="1">ダイヤ以上</option><option value="2">マスター以上</option><option value="3">チャレンジャー以上</option><option value="0">全ランク</option></select>
+<select id="lane"><option value="2">バロン</option><option value="5">ジャングル</option><option value="1">ミッド</option><option value="3">デュオ</option><option value="4">サポート</option></select>
+</div>
+<div class="bar"><input id="q" placeholder="チャンピオン名で検索"></div>
+<table><thead><tr><th data-k="name">名前</th><th data-k="win">勝率</th><th data-k="pick">ピック</th><th data-k="ban">BAN</th></tr></thead><tbody></tbody></table>
+<p><small>中国サーバーのランク戦データ。行を押すとビルドメモを書けます（★はメモあり。この端末のブラウザに保存）。</small></p>
+<dialog id="memo"><h2 id="mname"></h2><textarea id="text" placeholder="装備・ルーン・スペル・立ち回り"></textarea><div class="bar"><button id="cancel">閉じる</button><button id="save">保存</button></div></dialog>
+<script>
+const $ = s => document.querySelector(s);
+let data, key = "win", current;
+const load = id => { try { return localStorage.getItem("wr:" + id) || ""; } catch { return ""; } };
+function draw() {
+  const rows = (data.stats[$("#rank").value]?.[$("#lane").value] || [])
+    .filter(r => r.name.includes($("#q").value.trim()))
+    .sort((a, b) => key === "name" ? a.name.localeCompare(b.name, "ja") : b[key] - a[key]);
+  const body = $("tbody");
+  body.replaceChildren(...rows.map(r => {
+    const tr = document.createElement("tr");
+    for (const v of [(load(r.id) ? "★" : "") + r.name, r.win.toFixed(1) + "%", r.pick.toFixed(1) + "%", r.ban.toFixed(1) + "%"]) {
+      tr.insertCell().textContent = v;
+    }
+    tr.onclick = () => { current = r.id; $("#mname").textContent = r.name; $("#text").value = load(r.id); $("#memo").showModal(); };
+    return tr;
+  }));
+  if (!rows.length) body.insertRow().insertCell().textContent = "データがありません";
+}
+for (const id of ["rank", "lane", "q"]) $("#" + id).oninput = draw;
+document.querySelectorAll("th").forEach(th => th.onclick = () => { key = th.dataset.k; draw(); });
+$("#cancel").onclick = () => $("#memo").close();
+$("#save").onclick = () => {
+  try { localStorage.setItem("wr:" + current, $("#text").value); } catch { alert("保存できませんでした"); return; }
+  $("#memo").close(); draw();
+};
+fetch("data.json", { cache: "no-store" }).then(r => r.json()).then(d => { data = d; $("#date").textContent = d.date; draw(); })
+  .catch(() => $("tbody").insertRow().insertCell().textContent = "読み込めませんでした");
+</script>
+</body>
+</html>
