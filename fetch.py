@@ -43,6 +43,38 @@ def names(icons):
     return out
 
 
+def lane_icons():
+    """公式のロールアイコンを取得。5個そろう組だけを使う"""
+    wiki = "https://wiki.leagueoflegends.com/en-us/Special:FilePath/{}_icon_WR.png"
+    cd = ("https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/"
+          "assets/images/position-selector/positions/icon-position-{}.png")
+    sets = {
+        "wildrift": {"2": ["Baron", "Top"], "5": ["Jungle"], "1": ["Mid"], "3": ["Duo", "Dragon"], "4": ["Support"]},
+        "lol": {"2": ["top"], "5": ["jungle"], "1": ["middle"], "3": ["bottom"], "4": ["utility"]},
+    }
+    for kind, lanes in sets.items():
+        found = {}
+        for lane, candidates in lanes.items():
+            for c in candidates:
+                url = (wiki if kind == "wildrift" else cd).format(c)
+                try:
+                    req = urllib.request.Request(url, headers={"User-Agent": "wr-stats fan site"})
+                    with urllib.request.urlopen(req, timeout=30) as r:
+                        body = r.read()
+                    if body.startswith(b"\x89PNG"):
+                        found[lane] = body
+                        break
+                except Exception as e:
+                    print("アイコン取得失敗:", url, e)
+        if len(found) == 5:
+            os.makedirs("_site", exist_ok=True)
+            for lane, body in found.items():
+                with open(f"_site/lane{lane}.png", "wb") as f:
+                    f.write(body)
+            return kind
+    return ""
+
+
 def percent(value):
     text = str(value).strip()
     if text.endswith("%"):
@@ -85,6 +117,8 @@ if __name__ == "__main__":
             if not any("\u3040" <= ch <= "\u30ff" for ch in r["name"])}
     print("未翻訳:", sorted(left))
     os.makedirs("_site", exist_ok=True)
+    result["lane_icons"] = lane_icons()
+    print("レーンアイコン:", result["lane_icons"] or "自作のまま")
     with open("_site/data.json", "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False)
     print("OK", result["date"], "icons", len(icons))

@@ -39,6 +39,8 @@ dialog::backdrop{background:#000a}
 .champ span,#mname{font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif;font-weight:700}
 #lanes button svg{display:block;width:24px;height:24px;margin:0 auto 3px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #lanes button{font-size:11px}
+#lanes button img{display:block;width:26px;height:26px;object-fit:contain;margin:0 auto 3px;opacity:.55}
+#lanes button.on img{opacity:1}
 </style>
 </head>
 <body>
@@ -51,6 +53,7 @@ dialog::backdrop{background:#000a}
 </div>
 <table><thead><tr><th>#</th><th data-k="name">チャンピオン</th><th data-k="score">ティア</th><th data-k="win">勝率</th><th data-k="pick">ピック</th><th data-k="ban">BAN</th></tr></thead><tbody></tbody></table>
 <p><small>ティアは勝率・ピック率・BAN率から独自に計算した目安です。行を押すとビルドメモを書けます（★はメモあり。この端末のブラウザに保存）。</small></p>
+<p><small>このサイトは Riot Games の「Legal Jibber Jabber」ポリシーに基づき、Riot Games が所有する素材を使って作成した非公式ファンサイトです。Riot Games による推奨・後援はありません。</small></p>
 </main>
 <dialog id="memo"><h2 id="mname"></h2><textarea id="text" placeholder="装備・ルーン・スペル・立ち回り"></textarea><div class="bar"><button id="cancel">閉じる</button><button id="save">保存</button></div></dialog>
 <script>
@@ -110,7 +113,12 @@ $("#save").onclick = () => {
 };
 draw();
 fetch("data.json", { cache: "no-store" }).then(r => r.json())
-  .then(d => { data = d; $("#date").textContent = d.date.replace(/(\d{4})(\d\d)(\d\d)/, "$1/$2/$3 時点"); draw(); })
+  .then(d => { data = d; $("#date").textContent = d.date.replace(/(\d{4})(\d\d)(\d\d)/, "$1/$2/$3 時点"); draw();
+    if (d.lane_icons) document.querySelectorAll("#lanes button").forEach(b => {
+      const img = document.createElement("img"); img.src = `lane${b.value}.png?k=${d.lane_icons}`; img.alt = "";
+      img.onload = () => b.querySelector("svg")?.replaceWith(img);
+    });
+  })
   .catch(() => message("読み込めませんでした"));
 </script>
 </body>
